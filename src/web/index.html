@@ -1,0 +1,531 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#2e5e4e">
+<title>Mandarina Gastos Tech · gastos de tecnología con IA</title>
+<style>
+  :root {
+    --bg: #0a1310; --bg-2:#0e1a15; --card: #111f19; --card-2:#16271f; --ink: #eaf2ee; --muted: #9fb4aa; --line: #1f3329;
+    --orange: #f97316; --orange-soft: rgba(249,115,22,.16); --green: #22c55e; --green-soft: rgba(34,197,94,.14);
+    --warn: rgba(245,183,61,.14); --warn-ink: #f5b73d; --err: rgba(242,96,60,.16); --err-ink: #f2603c; --ok-ink: #4ade80; --r: 14px;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--ink); background-image:radial-gradient(900px 500px at 88% -8%,rgba(34,197,94,.10),transparent 60%),radial-gradient(700px 400px at 5% 0%,rgba(249,115,22,.06),transparent 55%); }
+  header { background: #0b1611; color: var(--ink); border-bottom:1px solid rgba(255,255,255,.06); }
+  header .wrap { display: flex; align-items: center; gap: 12px; padding: 14px 18px; }
+  .logo { width: 30px; height: 30px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #ffb35c, var(--orange) 60%); position: relative; flex: none; }
+  .logo::after { content: ""; position: absolute; width: 12px; height: 7px; background: #7cc08f; border-radius: 0 10px 0 10px; top: -3px; left: 15px; }
+  header h1 { margin: 0; font-size: 19px; letter-spacing: -.2px; }
+  header h1 span { color: #fb923c; font-weight: 600; }
+  header .who { margin-left: auto; font-size: 13px; color: var(--muted); display: flex; gap: 10px; align-items: center; }
+  .wrap { max-width: 1040px; margin: 0 auto; }
+  main { padding: 20px 18px 80px; display: grid; gap: 16px; }
+  .card { background: linear-gradient(180deg,var(--card),var(--bg-2)); border: 1px solid var(--line); border-radius: var(--r); padding: 18px; }
+  h2 { margin: 0 0 4px; font-size: 18px; }
+  .hint { color: var(--muted); margin: 0 0 12px; font-size: 14px; }
+  .row { display: flex; gap: 12px; flex-wrap: wrap; align-items: end; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(135px, 1fr)); gap: 10px; }
+  label { display: grid; gap: 3px; font-size: 12px; color: var(--muted); }
+  input, select, textarea, button { font: inherit; }
+  input, select, textarea { border: 1px solid var(--line); border-radius: 9px; padding: 7px 9px; background: #0c1711; color: var(--ink); width: 100%; min-width: 0; }
+  input:disabled, select:disabled, textarea:disabled { background: #16271f; color: var(--muted); }
+  button { border: 0; border-radius: 10px; padding: 9px 15px; cursor: pointer; font-weight: 600; background: var(--orange); color: #2b1600; }
+  button.ghost { background: rgba(255,255,255,.05); color: var(--ink); border:1px solid var(--line); }
+  button.green { background: linear-gradient(180deg,#4ade80,var(--green)); color: #06130c; }
+  button.danger { background: var(--err); color: var(--err-ink); }
+  button.link { background: none; padding: 4px 6px; color: var(--muted); font-weight: 500; }
+  button:disabled { opacity: .55; cursor: not-allowed; }
+  .hidden { display: none !important; }
+  #login { max-width: 380px; margin: 60px auto; }
+  #drop { border: 2px dashed #e7c9a6; background: var(--orange-soft); border-radius: var(--r); padding: 22px; text-align: center; cursor: pointer; }
+  #drop.over { border-color: var(--orange); }
+  #drop strong { display: block; font-size: 16px; }
+  .queue { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 6px; }
+  .queue li { display: flex; justify-content: space-between; gap: 10px; font-size: 14px; padding: 7px 10px; border: 1px solid var(--line); border-radius: 9px; }
+  .st { color: var(--muted); } .st.ok { color: var(--ok-ink); } .st.err { color: var(--err-ink); }
+  .items { display: grid; gap: 12px; }
+  .item { border: 1px solid var(--line); border-radius: var(--r); padding: 14px; background: linear-gradient(180deg,var(--card),var(--bg-2)); border-left: 5px solid #2e4a3e; }
+  .item.ok { border-left-color: #3aa266; } .item.aviso { border-left-color: #e8b33a; } .item.error { border-left-color: #d64545; }
+  .item-head { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; flex-wrap: wrap; }
+  .item-head .n { font-weight: 700; color: var(--muted); }
+  .item-head .amt { font-weight: 700; font-size: 17px; margin-left: auto; }
+  .chip { font-size: 12px; padding: 3px 9px; border-radius: 999px; background: rgba(255,255,255,.06); color: var(--green-bright,#4ade80); font-weight: 600; white-space: nowrap; }
+  .chip.ok { background: var(--green-soft); color: var(--ok-ink); } .chip.aviso { background: var(--warn); color: var(--warn-ink); } .chip.error { background: var(--err); color: var(--err-ink); }
+  .chip.borrador { background: rgba(255,255,255,.06); color: var(--muted); } .chip.enviada { background: rgba(96,165,250,.16); color: #93c5fd; } .chip.observada { background: var(--warn); color: var(--warn-ink); } .chip.aprobada { background: var(--green-soft); color: var(--ok-ink); }
+  .obs { margin: 10px 0 0; padding: 8px 10px 8px 26px; border-radius: 9px; font-size: 13px; }
+  .obs.error { background: var(--err); color: var(--err-ink); } .obs.aviso { background: var(--warn); color: var(--warn-ink); }
+  .obs li { margin: 1px 0; }
+  .totals { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+  .dashgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 20px; margin-top: 16px; }
+  .dashh { margin: 0 0 8px; font-size: 14px; color: var(--muted); }
+  .bar { display: grid; grid-template-columns: 110px 1fr auto; gap: 8px; align-items: center; margin: 5px 0; font-size: 13px; }
+  .bar .track { background: #16271f; border-radius: 6px; height: 14px; overflow: hidden; }
+  .bar .fill { background: var(--green); height: 100%; border-radius: 6px; }
+  .bar .val { color: var(--muted); white-space: nowrap; }
+  .bar .name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .total { background: var(--card-2); border-radius: 12px; padding: 12px; }
+  .total b { display: block; font-size: 20px; color: var(--green); }
+  .total span { font-size: 12px; color: var(--muted); }
+  table.list { width: 100%; border-collapse: collapse; font-size: 14px; }
+  table.list th { text-align: left; font-size: 12px; color: var(--muted); font-weight: 600; padding: 6px; border-bottom: 1px solid var(--line); }
+  table.list td { padding: 9px 6px; border-bottom: 1px solid var(--line); }
+  table.list tr.click { cursor: pointer; } table.list tr.click:hover td { background: rgba(255,255,255,.03); }
+  .banner { padding: 12px 14px; border-radius: 12px; font-size: 14px; }
+  .banner.warn { background: var(--warn); color: var(--warn-ink); } .banner.ok { background: var(--green-soft); color: var(--ok-ink); } .banner.err { background: var(--err); color: var(--err-ink); } .banner.info { background: rgba(96,165,250,.16); color: #93c5fd; }
+  .actions { position: sticky; bottom: 0; background: rgba(247,245,240,.95); backdrop-filter: blur(6px); padding: 12px 0; display: flex; gap: 10px; flex-wrap: wrap; align-items: center; border-top: 1px solid var(--line); }
+  .saved { font-size: 13px; color: var(--muted); margin-right: auto; }
+  .spinner { display: inline-block; width: 13px; height: 13px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: spin .8s linear infinite; vertical-align: -2px; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .toast { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); background: #1f2420; color: #fff; padding: 10px 16px; border-radius: 10px; font-size: 14px; z-index: 9; max-width: 90vw; }
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <div class="logo" aria-hidden="true"></div>
+  <h1>Mandarina <span>Gastos Tech</span></h1>
+  <div class="who hidden" id="who"><span id="whoName"></span><span class="chip hidden" id="whoRole">Aprobador</span><button class="link" id="logout" style="color:#d6e5df">Salir</button></div>
+</div></header>
+
+<main class="wrap">
+  <!-- LOGIN -->
+  <section class="card hidden" id="login">
+    <h2>Ingresa</h2>
+    <p class="hint">Tu rendición de gastos en minutos: fotos de tus comprobantes y listo.</p>
+    <form id="loginForm" class="grid" style="grid-template-columns:1fr">
+      <label>Correo <input type="email" id="email" autocomplete="username" required></label>
+      <label>Contraseña <input type="password" id="password" autocomplete="current-password" required></label>
+      <button type="submit" id="loginBtn">Entrar</button>
+      <span class="st err" id="loginErr"></span>
+    </form>
+  </section>
+
+  <!-- LISTA -->
+  <section class="hidden" id="listView">
+    <div class="card" id="dashCard">
+      <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:10px">
+        <h2>Tablero de gastos de tech</h2>
+        <div class="row" id="dashScope"></div>
+      </div>
+      <div class="totals" id="dashKpis"></div>
+      <div class="dashgrid">
+        <div><h3 class="dashh">Por categoría</h3><div id="dashCat"></div></div>
+        <div><h3 class="dashh">Top proveedores</h3><div id="dashProv"></div></div>
+        <div><h3 class="dashh">Por mes</h3><div id="dashMes"></div></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="row" style="justify-content:space-between;align-items:center">
+        <div><h2>Mis rendiciones</h2><p class="hint" style="margin:0">Crea una por proyecto, proveedor o mes.</p></div>
+        <button id="newReport">+ Nueva rendición</button>
+      </div>
+      <table class="list" style="margin-top:12px"><thead><tr><th>Motivo</th><th>Estado</th><th>Total S/</th><th>Actualizada</th></tr></thead><tbody id="mine"></tbody></table>
+    </div>
+    <div class="card hidden" id="pendingCard">
+      <h2>Por aprobar</h2>
+      <p class="hint">Rendiciones de tu equipo esperando tu revisión.</p>
+      <table class="list"><thead><tr><th>Colaborador</th><th>Motivo</th><th>Total S/</th><th>Enviada</th></tr></thead><tbody id="pending"></tbody></table>
+    </div>
+  </section>
+
+  <!-- EDITOR / REVISIÓN -->
+  <section class="hidden" id="reportView" style="display:grid;gap:16px">
+    <div><button class="link" id="back">← Volver</button></div>
+    <div id="statusBanner" class="banner hidden"></div>
+    <div class="card">
+      <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:10px">
+        <h2 id="repTitle">Nueva rendición</h2><span class="chip" id="repState">borrador</span>
+      </div>
+      <div class="grid">
+        <label style="grid-column:span 2">Motivo * <input id="c_motivo" placeholder="Viaje a Arequipa · cliente Gloria" maxlength="120"></label>
+        <label>Área <input id="c_area" maxlength="120"></label>
+        <label>Centro de costo <input id="c_centro_costo" maxlength="120"></label>
+        <label>Desde <input type="date" id="c_desde"></label>
+        <label>Hasta <input type="date" id="c_hasta"></label>
+        <label>Tipo de cambio (si hay US$) <input type="number" step="0.001" min="0" id="c_tipo_cambio" placeholder="3.75"></label>
+      </div>
+    </div>
+
+    <div class="card" id="uploadCard">
+      <h2>Agrega tus comprobantes</h2>
+      <p class="hint">Facturas, boletas, tickets o recibos. Desde el celular abre la cámara. Puedes subir varios a la vez.</p>
+      <div id="drop" tabindex="0" role="button">
+        <strong>Toma o sube fotos de tus comprobantes</strong>
+        <span class="hint">JPG, PNG o PDF · la IA lee RUC, serie, fecha, montos e IGV</span>
+        <input type="file" id="file" accept="image/*,application/pdf" multiple hidden>
+      </div>
+      <ul class="queue" id="queue"></ul>
+    </div>
+
+    <div class="card">
+      <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:12px">
+        <h2>Comprobantes <span class="st" id="count"></span></h2>
+        <button class="ghost" id="addManual">+ Agregar sin foto</button>
+      </div>
+      <div class="items" id="items"></div>
+    </div>
+
+    <div class="card">
+      <h2>Resumen</h2>
+      <div class="totals" id="totals" style="margin-top:10px"></div>
+    </div>
+
+    <div class="card hidden" id="decisionCard">
+      <h2>Tu revisión</h2>
+      <label>Comentario (obligatorio para observar) <textarea id="decComment" rows="2" maxlength="500"></textarea></label>
+      <div class="row" style="margin-top:10px">
+        <button class="green" id="approve">Aprobar</button>
+        <button class="danger" id="observe">Observar y devolver</button>
+      </div>
+    </div>
+
+    <div class="actions">
+      <span class="saved" id="saved"></span>
+      <button class="ghost" id="xlsx">Descargar Excel</button>
+      <button id="submit">Enviar a aprobación</button>
+    </div>
+  </section>
+</main>
+<div class="toast hidden" id="toast"></div>
+
+<script>
+const CONFIG = /*__CONFIG__*/{};
+const TIPOS = { factura: "Factura", boleta: "Boleta", recibo_honorarios: "Recibo por honorarios", ticket: "Ticket", nota_credito: "Nota de crédito", otro: "Otro / sin comprobante" };
+const CATS = { consultoria: "Consultoría", licencias: "Licencias y SaaS", cloud: "Nube y hosting", hardware: "Hardware", capacitacion: "Capacitación", servicios: "Servicios", alimentacion: "Alimentación", movilidad: "Movilidad", otros: "Otros" };
+const ESTADO_TXT = { borrador: "Borrador", enviada: "Enviada", observada: "Observada", aprobada: "Aprobada" };
+const $ = (id) => document.getElementById(id);
+const money = (v) => (v == null || isNaN(v)) ? "—" : Number(v).toLocaleString("es-PE", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const fdate = (iso) => iso ? new Date(iso).toLocaleString("es-PE", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }) : "";
+
+function el(tag, attrs = {}, ...kids) {
+  const n = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (v === null || v === undefined || v === false) continue;
+    if (k === "class") n.className = v; else if (k.startsWith("on")) n.addEventListener(k.slice(2), v); else if (k === "value") n.value = v; else n.setAttribute(k, v === true ? "" : v);
+  }
+  for (const c of kids) if (c !== null && c !== undefined) n.append(c);
+  return n;
+}
+function toast(msg, ms = 3500) { const t = $("toast"); t.textContent = msg; t.classList.remove("hidden"); clearTimeout(t._h); t._h = setTimeout(() => t.classList.add("hidden"), ms); }
+
+// ---------- Autenticación con Cognito (token solo en sessionStorage) ----------
+const auth = {
+  get() { try { return JSON.parse(sessionStorage.getItem("mr_auth") || "null"); } catch { return null; } },
+  set(v) { sessionStorage.setItem("mr_auth", JSON.stringify(v)); },
+  clear() { sessionStorage.removeItem("mr_auth"); },
+};
+async function cognito(target, body) {
+  const r = await fetch(`https://cognito-idp.${CONFIG.region}.amazonaws.com/`, {
+    method: "POST", headers: { "content-type": "application/x-amz-json-1.1", "x-amz-target": `AWSCognitoIdentityProviderService.${target}` }, body: JSON.stringify(body),
+  });
+  const data = await r.json();
+  if (!r.ok) throw new Error(data.message || data.__type || "Error de autenticación");
+  return data;
+}
+function jwtExp(token) { try { return JSON.parse(atob(token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))).exp * 1000; } catch { return 0; } }
+async function login(email, password) {
+  const d = await cognito("InitiateAuth", { AuthFlow: "USER_PASSWORD_AUTH", ClientId: CONFIG.clientId, AuthParameters: { USERNAME: email, PASSWORD: password } });
+  if (!d.AuthenticationResult) throw new Error("Tu cuenta requiere un paso adicional (" + (d.ChallengeName || "desafío") + "). Pide al admin que la active.");
+  auth.set({ id: d.AuthenticationResult.IdToken, refresh: d.AuthenticationResult.RefreshToken, email });
+}
+async function idToken() {
+  const a = auth.get(); if (!a) throw new Error("NOAUTH");
+  if (jwtExp(a.id) - Date.now() > 60_000) return a.id;
+  const d = await cognito("InitiateAuth", { AuthFlow: "REFRESH_TOKEN_AUTH", ClientId: CONFIG.clientId, AuthParameters: { REFRESH_TOKEN: a.refresh } });
+  a.id = d.AuthenticationResult.IdToken; auth.set(a); return a.id;
+}
+async function api(path, { method = "GET", body, raw = false } = {}) {
+  let token;
+  try { token = await idToken(); } catch { showLogin(); throw new Error("Tu sesión expiró. Ingresa de nuevo."); }
+  const r = await fetch(path, { method, headers: { authorization: "Bearer " + token, ...(body ? { "content-type": "application/json" } : {}) }, body: body ? JSON.stringify(body) : undefined });
+  if (r.status === 401) { auth.clear(); showLogin(); throw new Error("Tu sesión expiró. Ingresa de nuevo."); }
+  if (raw) { if (!r.ok) throw new Error("HTTP " + r.status); return r; }
+  const text = await r.text(); let data; try { data = JSON.parse(text); } catch { data = { error: text }; }
+  if (!r.ok) throw new Error(data.error || data.message || ("HTTP " + r.status));
+  return data;
+}
+
+// ---------- Vistas ----------
+let me = null;
+let state = null;          // rendición abierta
+let saving = false, dirty = false, saveTimer = null;
+
+function show(view) { for (const v of ["login", "listView", "reportView"]) $(v).classList.toggle("hidden", v !== view); window.scrollTo(0, 0); }
+function showLogin() { $("who").classList.add("hidden"); show("login"); }
+
+$("loginForm").onsubmit = async (e) => {
+  e.preventDefault(); $("loginErr").textContent = ""; $("loginBtn").disabled = true;
+  try { await login($("email").value.trim(), $("password").value); $("password").value = ""; await boot(); }
+  catch (err) { $("loginErr").textContent = err.message.includes("Incorrect") ? "Correo o contraseña incorrectos." : err.message; }
+  finally { $("loginBtn").disabled = false; }
+};
+$("logout").onclick = () => { auth.clear(); me = null; location.hash = ""; showLogin(); };
+
+async function boot() {
+  if (!auth.get()) return showLogin();
+  try { me = await api("/api/me"); } catch { return; }
+  $("whoName").textContent = me.nombre; $("whoRole").classList.toggle("hidden", !me.aprobador); $("who").classList.remove("hidden");
+  route();
+}
+window.addEventListener("hashchange", () => me && route());
+function route() {
+  const m = location.hash.match(/^#\/r\/([a-f0-9]{32})$/);
+  if (location.hash === "#/nueva") return openReport(null);
+  if (m) return openReport(m[1]);
+  return openList();
+}
+
+async function openList() {
+  show("listView");
+  $("mine").replaceChildren(el("tr", {}, el("td", { colspan: 4, class: "st" }, el("span", { class: "spinner" }), " Cargando…")));
+  try {
+    const d = await api("/api/reports");
+    const row = (r, mine) => el("tr", { class: "click", onclick: () => location.hash = "#/r/" + r.report_id },
+      el("td", {}, mine ? (r.motivo || "Sin motivo") : r.colaborador),
+      el("td", {}, mine ? el("span", { class: "chip " + r.estado }, ESTADO_TXT[r.estado] || r.estado) : (r.motivo || "")),
+      el("td", {}, money(r.total)), el("td", { class: "st" }, fdate(r.updated_at)));
+    $("mine").replaceChildren(...(d.mias.length ? d.mias.map((r) => row(r, true)) : [el("tr", {}, el("td", { colspan: 4, class: "st" }, "Aún no tienes rendiciones. Crea la primera."))]));
+    $("pendingCard").classList.toggle("hidden", !me.aprobador);
+    if (me.aprobador) $("pending").replaceChildren(...((d.por_aprobar || []).length ? d.por_aprobar.map((r) => row(r, false)) : [el("tr", {}, el("td", { colspan: 4, class: "st" }, "Nada pendiente. ¡Bien!"))]));
+  } catch (e) { $("mine").replaceChildren(el("tr", {}, el("td", { colspan: 4, class: "st err" }, e.message))); }
+  loadDashboard();
+}
+
+let dashScope = "mias";
+function bars(container, rows, nameOf, valOf) {
+  const max = Math.max(1, ...rows.map(valOf));
+  $(container).replaceChildren(...(rows.length ? rows.map((r) => el("div", { class: "bar" },
+    el("div", { class: "name", title: nameOf(r) }, nameOf(r)),
+    el("div", { class: "track" }, el("div", { class: "fill", style: `width:${Math.round(valOf(r) / max * 100)}%` })),
+    el("div", { class: "val" }, "S/ " + money(valOf(r))))) : [el("div", { class: "st" }, "Sin datos todavía.")]));
+}
+async function loadDashboard() {
+  if (me.aprobador) {
+    $("dashScope").replaceChildren(
+      el("button", { class: dashScope === "mias" ? "ghost" : "link", onclick: () => { dashScope = "mias"; loadDashboard(); } }, "Mías"),
+      el("button", { class: dashScope === "equipo" ? "ghost" : "link", onclick: () => { dashScope = "equipo"; loadDashboard(); } }, "Equipo"));
+  }
+  try {
+    const d = await api("/api/dashboard" + (me.aprobador && dashScope === "equipo" ? "?ambito=equipo" : ""));
+    const kpi = (v, l) => el("div", { class: "total" }, el("b", {}, "S/ " + money(v)), el("span", {}, l));
+    $("dashKpis").replaceChildren(
+      kpi(d.total, "Gasto total"), kpi(d.aprobado, "Aprobado"), kpi(d.pendiente, "Pendiente"),
+      kpi(d.igv_credito, "IGV con crédito"),
+      el("div", { class: "total" }, el("b", {}, String(d.rendiciones)), el("span", {}, "Rendiciones")));
+    bars("dashCat", Object.entries(d.por_categoria).map(([k, v]) => ({ k, v })).sort((a, b) => b.v - a.v),
+      (r) => CATS[r.k] || r.k, (r) => r.v);
+    bars("dashProv", d.por_proveedor, (r) => r.proveedor, (r) => r.monto);
+    bars("dashMes", d.por_mes, (r) => r.mes, (r) => r.monto);
+  } catch (e) { $("dashKpis").replaceChildren(el("div", { class: "st err" }, e.message)); }
+}
+$("newReport").onclick = () => location.hash = "#/nueva";
+$("back").onclick = () => location.hash = "";
+
+const CAB = ["motivo", "area", "centro_costo", "desde", "hasta", "tipo_cambio"];
+function editable() { return state && state.es_mio && ["borrador", "observada"].includes(state.estado); }
+
+async function openReport(id) {
+  show("reportView");
+  if (!id) {
+    const t = new Date(), first = new Date(t.getFullYear(), t.getMonth(), 1);
+    state = { report_id: null, estado: "borrador", es_mio: true, cab: { desde: first.toISOString().slice(0, 10), hasta: t.toISOString().slice(0, 10) }, items: [], resumen: null };
+  } else {
+    try { state = await api("/api/reports/" + id); } catch (e) { toast(e.message); location.hash = ""; return; }
+  }
+  renderReport();
+}
+
+function renderReport() {
+  const ed = editable();
+  $("repTitle").textContent = state.es_mio ? (state.report_id ? "Mi rendición" : "Nueva rendición") : `Rendición de ${state.cab.colaborador || ""}`;
+  $("repState").className = "chip " + state.estado; $("repState").textContent = ESTADO_TXT[state.estado] || state.estado;
+  for (const k of CAB) { const i = $("c_" + k); i.value = state.cab[k] ?? ""; i.disabled = !ed; }
+  $("uploadCard").classList.toggle("hidden", !ed);
+  $("addManual").classList.toggle("hidden", !ed);
+  $("submit").classList.toggle("hidden", !ed);
+  $("xlsx").disabled = !state.report_id;
+  $("decisionCard").classList.toggle("hidden", !state.puedo_aprobar);
+  $("queue").replaceChildren(); $("saved").textContent = state.updated_at ? "Guardado " + fdate(state.updated_at) : "";
+  const b = $("statusBanner"), d = state.decision;
+  b.className = "banner hidden";
+  if (state.estado === "observada" && d) { b.className = "banner warn"; b.textContent = `Observada por ${d.por}: "${d.comentario}". Corrige y vuelve a enviar.`; }
+  else if (state.estado === "aprobada" && d) { b.className = "banner ok"; b.textContent = `Aprobada por ${d.por} el ${fdate(d.fecha)}` + (d.comentario ? `: "${d.comentario}"` : ""); }
+  else if (state.estado === "enviada") { b.className = "banner info"; b.textContent = state.puedo_aprobar ? "Revisa los comprobantes y las alertas antes de decidir." : "Enviada. Espera la revisión de tu aprobador."; }
+  renderItems(); renderTotals();
+}
+
+function field(label, item, key, type = "text", opts = null, extra = {}) {
+  const ed = editable();
+  let input;
+  if (opts) input = el("select", { disabled: !ed }, ...Object.entries(opts).map(([v, t]) => { const o = el("option", { value: v }, t); if (item[key] === v) o.selected = true; return o; }));
+  else input = el("input", { type, value: item[key] ?? "", disabled: !ed, ...extra });
+  input.addEventListener(opts ? "change" : "input", () => {
+    let v = input.value;
+    if (type === "number") v = v === "" ? null : Number(v);
+    item[key] = v; if (["total", "moneda"].includes(key)) updateAmount(item);
+    scheduleSave();
+  });
+  return el("label", {}, label, input);
+}
+
+function renderItems() {
+  $("count").textContent = state.items.length ? `(${state.items.length})` : "";
+  if (!state.items.length) { $("items").replaceChildren(el("p", { class: "hint" }, editable() ? "Sube fotos de tus comprobantes o agrégalos a mano." : "Sin comprobantes.")); return; }
+  $("items").replaceChildren(...state.items.map((it, i) => {
+    const card = el("div", { class: "item " + (it.estado || ""), id: "item-" + i });
+    card.append(
+      el("div", { class: "item-head" },
+        el("span", { class: "n" }, "#" + (i + 1)),
+        el("span", { class: "chip " + (it.estado || ""), id: "chip-" + i }, chipText(it)),
+        it.file_key ? el("button", { class: "link", onclick: () => viewFile(it.file_key) }, "Ver comprobante") : null,
+        el("span", { class: "amt", id: "amt-" + i }, amountText(it)),
+        editable() ? el("button", { class: "link", title: "Quitar", onclick: () => { state.items.splice(i, 1); renderItems(); scheduleSave(0); } }, "✕") : null),
+      el("div", { class: "grid" },
+        field("Tipo", it, "tipo", "text", TIPOS),
+        field("Serie", it, "serie", "text", null, { maxlength: 4 }),
+        field("Número", it, "numero", "text", null, { inputmode: "numeric", maxlength: 10 }),
+        field("Fecha", it, "fecha", "date"),
+        field("RUC emisor", it, "ruc_emisor", "text", null, { inputmode: "numeric", maxlength: 11 }),
+        field("Razón social", it, "emisor"),
+        field("RUC cliente", it, "ruc_cliente", "text", null, { inputmode: "numeric", maxlength: 11 }),
+        field("Categoría", it, "categoria", "text", CATS),
+        field("Moneda", it, "moneda", "text", { PEN: "S/ Soles", USD: "US$ Dólares" }),
+        field("Subtotal", it, "subtotal", "number", null, { step: "0.01", min: "0" }),
+        field("IGV", it, "igv", "number", null, { step: "0.01", min: "0" }),
+        field("Total", it, "total", "number", null, { step: "0.01", min: "0" }),
+        field("Descripción", it, "descripcion")),
+      el("div", { id: "obs-" + i }));
+    renderObs(it, i, card.querySelector("#obs-" + i));
+    return card;
+  }));
+}
+const chipText = (it) => ({ ok: "OK", aviso: "Revisar", error: "Con error" }[it.estado] || "Validando…");
+const amountText = (it) => (it.moneda === "USD" ? "US$ " : "S/ ") + money(it.total);
+function updateAmount(it) { const i = state.items.indexOf(it); const a = $("amt-" + i); if (a) a.textContent = amountText(it); }
+function renderObs(it, i, box = $("obs-" + i)) {
+  if (!box) return;
+  const obs = it.observaciones || [];
+  box.replaceChildren(obs.length ? el("ul", { class: "obs " + (it.estado === "error" ? "error" : "aviso") }, ...obs.map((o) => el("li", {}, o))) : "");
+}
+function applyValidation(items) {
+  // Actualiza solo estados y observaciones (no re-dibuja los campos: no interrumpe lo que escribes)
+  items.forEach((v, i) => {
+    const it = state.items[i]; if (!it) return;
+    it.estado = v.estado; it.observaciones = v.observaciones;
+    const card = $("item-" + i); if (card) card.className = "item " + v.estado;
+    const chip = $("chip-" + i); if (chip) { chip.className = "chip " + v.estado; chip.textContent = chipText(it); }
+    renderObs(it, i);
+  });
+}
+function renderTotals() {
+  const r = state.resumen;
+  if (!r) { $("totals").replaceChildren(el("p", { class: "hint" }, "Se calcula al guardar.")); return; }
+  const box = (v, t, pre = "S/ ") => el("div", { class: "total" }, el("b", {}, pre + money(v)), el("span", {}, t));
+  const cats = Object.entries(r.por_categoria || {}).sort((a, b) => b[1] - a[1]).map(([c, v]) => `${CATS[c] || c}: S/ ${money(v)}`).join(" · ");
+  $("totals").replaceChildren(
+    box(r.total_a_reembolsar_pen, "Total a reembolsar"),
+    box(r.igv_credito_fiscal, "IGV con crédito fiscal (facturas válidas)"),
+    r.total_usd ? box(r.total_usd, "En dólares", "US$ ") : null,
+    el("div", { class: "total" }, el("b", {}, `${r.errores} errores · ${r.avisos} avisos`), el("span", {}, cats || "Sin categorías")),
+  );
+}
+
+// ---------- Guardado automático (el servidor valida y es la fuente de verdad) ----------
+for (const k of CAB) $("c_" + k).addEventListener("input", () => { state.cab[k] = $("c_" + k).type === "number" ? ($("c_" + k).value === "" ? null : Number($("c_" + k).value)) : $("c_" + k).value; scheduleSave(); });
+function scheduleSave(ms = 900) { if (!editable()) return; dirty = true; $("saved").textContent = "Cambios sin guardar…"; clearTimeout(saveTimer); saveTimer = setTimeout(() => save(), ms); }
+function payloadItems() { return state.items.map(({ estado, observaciones, ...rest }) => rest); }
+async function save(accion = "guardar") {
+  if (saving) { dirty = true; return; }
+  saving = true; dirty = false;
+  const snapshotLen = state.items.length;
+  $("saved").replaceChildren(el("span", { class: "spinner" }), " Guardando…");
+  try {
+    const r = await api("/api/reports", { method: "POST", body: { report_id: state.report_id, cab: state.cab, items: payloadItems(), accion } });
+    const isNew = !state.report_id;
+    state.report_id = r.report_id; state.resumen = r.resumen; state.updated_at = r.updated_at;
+    if (r.items.length === snapshotLen && state.items.length === snapshotLen) applyValidation(r.items); else dirty = true;
+    if (isNew) history.replaceState(null, "", "#/r/" + r.report_id);
+    $("xlsx").disabled = false;
+    if (accion === "enviar" || r.estado !== state.estado) { state = { ...state, ...r }; renderReport(); }
+    renderTotals();
+    $("saved").textContent = "Guardado " + fdate(r.updated_at);
+    return r;
+  } catch (e) { $("saved").textContent = ""; toast(e.message, 6000); if (accion === "enviar") throw e; }
+  finally { saving = false; if (dirty && accion === "guardar") scheduleSave(300); }
+}
+
+// ---------- Subida y lectura con IA ----------
+const drop = $("drop");
+drop.onclick = () => $("file").click();
+drop.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") $("file").click(); };
+drop.ondragover = (e) => { e.preventDefault(); drop.classList.add("over"); };
+drop.ondragleave = () => drop.classList.remove("over");
+drop.ondrop = (e) => { e.preventDefault(); drop.classList.remove("over"); handleFiles([...e.dataTransfer.files]); };
+$("file").onchange = (e) => { handleFiles([...e.target.files]); e.target.value = ""; };
+
+function fileToB64(blob) { return new Promise((ok, fail) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(",")[1]); r.onerror = fail; r.readAsDataURL(blob); }); }
+async function compress(file) {
+  // Fotos del celular: se reducen a 1600 px y JPEG para que suban rápido y cuesten menos tokens.
+  if (!file.type.startsWith("image/")) return { blob: file, mime: file.type || "application/pdf" };
+  const bmp = await createImageBitmap(file);
+  const scale = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
+  const c = document.createElement("canvas"); c.width = Math.round(bmp.width * scale); c.height = Math.round(bmp.height * scale);
+  c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
+  const blob = await new Promise((ok) => c.toBlob(ok, "image/jpeg", 0.85));
+  return { blob, mime: "image/jpeg" };
+}
+async function handleFiles(files) {
+  for (const f of files) {
+    const st = el("span", { class: "st" }, el("span", { class: "spinner" }), " Leyendo con IA…");
+    $("queue").append(el("li", {}, el("span", {}, f.name), st));
+    try {
+      const { blob, mime } = await compress(f);
+      if (blob.size > 4 * 1024 * 1024) throw new Error("Pesa más de 4 MB");
+      const d = await api("/api/extract", { method: "POST", body: { file_base64: await fileToB64(blob), mime, filename: f.name } });
+      if (!d.comprobantes.length) { st.className = "st err"; st.textContent = "No se encontró un comprobante en la imagen"; continue; }
+      state.items.push(...d.comprobantes);
+      st.className = "st ok"; st.textContent = d.comprobantes.map((c) => `${TIPOS[c.tipo] || c.tipo} ${c.serie || ""}-${c.numero || ""} · ${c.moneda === "USD" ? "US$" : "S/"} ${money(c.total)}`).join(" | ") + ` (${d.segundos}s)`;
+      renderItems(); scheduleSave(0);
+    } catch (e) { st.className = "st err"; st.textContent = e.message; }
+  }
+}
+$("addManual").onclick = () => { state.items.push({ tipo: "otro", moneda: "PEN", categoria: "movilidad", fecha: new Date().toISOString().slice(0, 10), confianza: "alta", descripcion: "" }); renderItems(); scheduleSave(); };
+
+async function viewFile(key) {
+  const w = window.open("", "_blank");
+  try { const { url } = await api("/api/files?key=" + encodeURIComponent(key)); if (w) w.location = url; else location.href = url; }
+  catch (e) { if (w) w.close(); toast(e.message); }
+}
+
+// ---------- Enviar, aprobar, Excel ----------
+$("submit").onclick = async () => {
+  clearTimeout(saveTimer);
+  if (!state.cab.motivo) { toast("Escribe el motivo de la rendición."); $("c_motivo").focus(); return; }
+  if (!confirm("¿Enviar la rendición a aprobación? Ya no podrás editarla salvo que te la observen.")) return;
+  $("submit").disabled = true;
+  try { await save("enviar"); toast("Rendición enviada a aprobación."); } catch {} finally { $("submit").disabled = false; }
+};
+async function decide(decision) {
+  const comentario = $("decComment").value.trim();
+  if (decision === "observada" && !comentario) { toast("Escribe qué debe corregir."); $("decComment").focus(); return; }
+  try { const r = await api(`/api/reports/${state.report_id}/decision`, { method: "POST", body: { decision, comentario } }); state = r; renderReport(); toast(decision === "aprobada" ? "Rendición aprobada." : "Rendición devuelta con observaciones."); }
+  catch (e) { toast(e.message, 6000); }
+}
+$("approve").onclick = () => decide("aprobada");
+$("observe").onclick = () => decide("observada");
+$("xlsx").onclick = async () => {
+  if (!state.report_id) return;
+  if (editable() && (dirty || saving)) await save();
+  try {
+    const r = await api(`/api/reports/${state.report_id}/xlsx`, { raw: true });
+    const blob = await r.blob();
+    const name = (r.headers.get("content-disposition") || "").match(/filename="([^"]+)"/)?.[1] || "rendicion.xlsx";
+    const a = el("a", { href: URL.createObjectURL(blob), download: name }); document.body.append(a); a.click(); a.remove();
+  } catch (e) { toast("No se pudo descargar: " + e.message); }
+};
+
+boot();
+</script>
+</body>
+</html>

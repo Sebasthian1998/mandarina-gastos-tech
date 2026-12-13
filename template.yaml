@@ -1,0 +1,270 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Transform: AWS::Serverless-2016-10-31
+Description: Mandarina Rinde - rendicion de gastos con IA (reto hackathon AWS, equipo Mandarina)
+
+Parameters:
+  EnvName:
+    Type: String
+    Default: demo
+    AllowedValues: [demo, dev]
+    Description: demo = cuenta A (estable), dev = cuenta B (desarrollo)
+  ModelId:
+    Type: String
+    Default: us.amazon.nova-2-lite-v1:0
+    Description: Perfil de inferencia de Bedrock. Nova es de Amazon y lo cubren los creditos promocionales.
+  FoundationModelId:
+    Type: String
+    Default: amazon.nova-2-lite-v1:0
+    Description: Modelo base detras del perfil (IAM solo permite invocar este modelo)
+  CompanyRuc:
+    Type: String
+    Default: ""
+    AllowedPattern: "^$|^[0-9]{11}$"
+    Description: RUC de la empresa. Si lo pones, se exige que las facturas esten a su nombre.
+  AlertEmail:
+    Type: String
+    Default: ""
+    Description: Correo para las alertas del presupuesto (recomendado)
+  MonthlyBudgetUsd:
+    Type: Number
+    Default: 15
+    MinValue: 1
+    Description: Presupuesto mensual de la cuenta en USD (alertas al 50, 80 y 100 %)
+  DailyExtractLimit:
+    Type: Number
+    Default: 60
+    MinValue: 1
+    MaxValue: 1000
+    Description: Comprobantes que cada usuario puede leer con IA por dia (control de costo)
+
+Conditions:
+  HasEmail: !Not [!Equals [!Ref AlertEmail, ""]]
+
+Globals:
+  Function:
+    Runtime: python3.12
+    Architectures: [arm64]
+
+Resources:
+  # ---------- Datos ----------
+  Table:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - { AttributeName: pk, AttributeType: S }
+        - { AttributeName: owner, AttributeType: S }
+        - { AttributeName: estado, AttributeType: S }
+        - { AttributeName: updated_at, AttributeType: S }
+      KeySchema:
+        - { AttributeName: pk, KeyType: HASH }
+      GlobalSecondaryIndexes:
+        - IndexName: por-owner
+          KeySchema:
+            - { AttributeName: owner, KeyType: HASH }
+            - { AttributeName: updated_at, KeyType: RANGE }
+          Projection: { ProjectionType: INCLUDE, NonKeyAttributes: [estado, motivo, colaborador, total] }
+        - IndexName: por-estado
+          KeySchema:
+            - { AttributeName: estado, KeyType: HASH }
+            - { AttributeName: updated_at, KeyType: RANGE }
+          Projection: { ProjectionType: INCLUDE, NonKeyAttributes: [owner, motivo, colaborador, total] }
+      TimeToLiveSpecification: { AttributeName: expira, Enabled: true }
+      PointInTimeRecoverySpecification: { PointInTimeRecoveryEnabled: true }
+      Tags:
+        - { Key: proyecto, Value: mandarina }
+        - { Key: entorno, Value: !Ref EnvName }
+
+  ReceiptsBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault: { SSEAlgorithm: AES256 }
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      OwnershipControls:
+        Rules: [{ ObjectOwnership: BucketOwnerEnforced }]
+      LifecycleConfiguration:
+        Rules:
+          - { Id: borrar-a-los-90-dias, Status: Enabled, ExpirationInDays: 90 }
+      Tags:
+        - { Key: proyecto, Value: mandarina }
+
+  ReceiptsBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref ReceiptsBucket
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: SoloHTTPS
+            Effect: Deny
+            Principal: "*"
+            Action: "s3:*"
+            Resource:
+              - !GetAtt ReceiptsBucket.Arn
+              - !Sub "${ReceiptsBucket.Arn}/*"
+            Condition:
+              Bool: { "aws:SecureTransport": "false" }
+
+  # ---------- Identidad ----------
+  UserPool:
+    Type: AWS::Cognito::UserPool
+    Properties:
+      UserPoolName: !Sub "${AWS::StackName}-usuarios"
+      UsernameAttributes: [email]
+      AutoVerifiedAttributes: [email]
+      AdminCreateUserConfig:
+        AllowAdminCreateUserOnly: true        # sin registro abierto: solo el admin crea usuarios
+      Policies:
+        PasswordPolicy:
+          MinimumLength: 10
+          RequireLowercase: true
+          RequireUppercase: true
+          RequireNumbers: true
+          RequireSymbols: true
+          TemporaryPasswordValidityDays: 3
+      MfaConfiguration: OPTIONAL
+      EnabledMfas: [SOFTWARE_TOKEN_MFA]
+      AccountRecoverySetting:
+        RecoveryMechanisms: [{ Name: verified_email, Priority: 1 }]
+      Schema:
+        - { Name: name, AttributeDataType: String, Mutable: true, Required: false }
+
+  ApproversGroup:
+    Type: AWS::Cognito::UserPoolGroup
+    Properties:
+      GroupName: aprobadores
+      Description: Jefes que aprueban u observan rendiciones
+      UserPoolId: !Ref UserPool
+
+  UserPoolClient:
+    Type: AWS::Cognito::UserPoolClient
+    Properties:
+      UserPoolId: !Ref UserPool
+      ClientName: web
+      GenerateSecret: false
+      ExplicitAuthFlows: [ALLOW_USER_PASSWORD_AUTH, ALLOW_REFRESH_TOKEN_AUTH]
+      PreventUserExistenceErrors: ENABLED
+      EnableTokenRevocation: true
+      IdTokenValidity: 60
+      AccessTokenValidity: 60
+      RefreshTokenValidity: 12
+      TokenValidityUnits: { IdToken: minutes, AccessToken: minutes, RefreshToken: hours }
+
+  # ---------- API ----------
+  ApiAccessLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      RetentionInDays: 14
+
+  Api:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      DefaultRouteSettings:
+        ThrottlingBurstLimit: 20
+        ThrottlingRateLimit: 10
+      AccessLogSettings:
+        DestinationArn: !GetAtt ApiAccessLogs.Arn
+        Format: '{"requestId":"$context.requestId","ip":"$context.identity.sourceIp","sub":"$context.authorizer.claims.sub","method":"$context.httpMethod","path":"$context.path","status":"$context.status","latencyMs":"$context.responseLatency"}'
+      Auth:
+        DefaultAuthorizer: Cognito
+        Authorizers:
+          Cognito:
+            IdentitySource: $request.header.Authorization
+            JwtConfiguration:
+              issuer: !Sub "https://cognito-idp.${AWS::Region}.amazonaws.com/${UserPool}"
+              audience:
+                - !Ref UserPoolClient
+
+  ApiFunctionLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub "/aws/lambda/${AWS::StackName}-api"
+      RetentionInDays: 14
+
+  ApiFunction:
+    Type: AWS::Serverless::Function
+    DependsOn: ApiFunctionLogs
+    Properties:
+      FunctionName: !Sub "${AWS::StackName}-api"
+      CodeUri: src/
+      Handler: app.handler
+      MemorySize: 512
+      Timeout: 29
+      Environment:
+        Variables:
+          TABLE_NAME: !Ref Table
+          BUCKET_NAME: !Ref ReceiptsBucket
+          MODEL_ID: !Ref ModelId
+          COMPANY_RUC: !Ref CompanyRuc
+          USER_POOL_CLIENT_ID: !Ref UserPoolClient
+          APPROVER_GROUP: aprobadores
+          DAILY_EXTRACT_LIMIT: !Ref DailyExtractLimit
+          TZ_OFFSET_HOURS: "-5"
+      # Minimo privilegio: solo esta tabla, este bucket (prefijo u/) y este modelo.
+      Policies:
+        - Statement:
+            - Sid: Tabla
+              Effect: Allow
+              Action: [dynamodb:GetItem, dynamodb:PutItem, dynamodb:UpdateItem, dynamodb:Query, dynamodb:ConditionCheckItem]
+              Resource:
+                - !GetAtt Table.Arn
+                - !Sub "${Table.Arn}/index/*"
+            - Sid: Comprobantes
+              Effect: Allow
+              Action: [s3:PutObject, s3:GetObject]
+              Resource: !Sub "${ReceiptsBucket.Arn}/u/*"
+            - Sid: SoloEsteModelo
+              Effect: Allow
+              Action: [bedrock:InvokeModel]
+              Resource:
+                - !Sub "arn:${AWS::Partition}:bedrock:${AWS::Region}:${AWS::AccountId}:inference-profile/${ModelId}"
+                - !Sub "arn:${AWS::Partition}:bedrock:*::foundation-model/${FoundationModelId}"
+      Events:
+        Web:
+          Type: HttpApi
+          Properties: { ApiId: !Ref Api, Path: /, Method: GET, Auth: { Authorizer: NONE } }
+        Health:
+          Type: HttpApi
+          Properties: { ApiId: !Ref Api, Path: /health, Method: GET, Auth: { Authorizer: NONE } }
+        Protected:
+          Type: HttpApi
+          Properties: { ApiId: !Ref Api, Path: "/api/{proxy+}", Method: ANY }
+      Tags:
+        proyecto: mandarina
+
+  # ---------- Control de costos ----------
+  Budget:
+    Type: AWS::Budgets::Budget
+    Condition: HasEmail
+    Properties:
+      Budget:
+        BudgetName: !Sub "${AWS::StackName}-mensual"
+        BudgetType: COST
+        TimeUnit: MONTHLY
+        BudgetLimit: { Amount: !Ref MonthlyBudgetUsd, Unit: USD }
+      NotificationsWithSubscribers:
+        - Notification: { NotificationType: ACTUAL, ComparisonOperator: GREATER_THAN, Threshold: 50, ThresholdType: PERCENTAGE }
+          Subscribers: [{ SubscriptionType: EMAIL, Address: !Ref AlertEmail }]
+        - Notification: { NotificationType: ACTUAL, ComparisonOperator: GREATER_THAN, Threshold: 80, ThresholdType: PERCENTAGE }
+          Subscribers: [{ SubscriptionType: EMAIL, Address: !Ref AlertEmail }]
+        - Notification: { NotificationType: FORECASTED, ComparisonOperator: GREATER_THAN, Threshold: 100, ThresholdType: PERCENTAGE }
+          Subscribers: [{ SubscriptionType: EMAIL, Address: !Ref AlertEmail }]
+
+Outputs:
+  AppUrl:
+    Description: Abre esta URL en el navegador o el celular
+    Value: !Sub "https://${Api}.execute-api.${AWS::Region}.${AWS::URLSuffix}/"
+  UserPoolId:
+    Value: !Ref UserPool
+  UserPoolClientId:
+    Value: !Ref UserPoolClient
+  BucketName:
+    Value: !Ref ReceiptsBucket
+  TableName:
+    Value: !Ref Table
