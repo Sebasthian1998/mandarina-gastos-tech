@@ -41,29 +41,7 @@ La aplicación no consulta SUNAT ni sustituye una auditoría contable. Sus contr
 
 ## 2. Arquitectura general
 
-```mermaid
-flowchart LR
-    U[Colaborador o aprobador<br/>Navegador web]
-    C[Amazon Cognito<br/>User Pool y grupo aprobadores]
-    G[Amazon API Gateway<br/>HTTP API y JWT]
-    L[AWS Lambda<br/>Python 3.12 · API y web]
-    B[Amazon Bedrock<br/>Nova 2 Lite · extracción]
-    D[Amazon DynamoDB<br/>Rendiciones, cuotas e índice de duplicados]
-    S[Amazon S3<br/>Comprobantes privados]
-    W[Amazon CloudWatch Logs]
-    BU[AWS Budgets<br/>Presupuesto y alertas opcionales]
-    E[Correo de alertas]
-
-    U <-->|Inicio de sesión y tokens| C
-    U -->|HTTPS: web y solicitudes| G
-    G -->|Rutas API autorizadas| L
-    L -->|Converse API: PDF o imagen| B
-    L <-->|Rendiciones, cuotas y consultas| D
-    L <-->|Guardar y leer objetos| S
-    L --> W
-    G --> W
-    BU -->|Si se configura un correo| E
-```
+![Diagrama de arquitectura de Mandarina Rinde en AWS](./arquitectura-aws.svg)
 
 La web estática se entrega desde la ruta pública `/` de la misma Lambda; no se usa un hosting separado. API Gateway deja públicas las rutas `/` y `/health`, y aplica el autorizador JWT de Cognito a las rutas `/api/{proxy+}`.
 
