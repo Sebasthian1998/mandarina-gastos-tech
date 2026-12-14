@@ -17,6 +17,7 @@ Navegador ──HTTPS──► API Gateway (HTTP API) ──► Lambda (Python 3
 | `src/xlsx.py` | Excel sin librerías externas |
 | `src/web/index.html` | La web completa (login, cámara, edición, aprobación) |
 | `template.yaml` | Todo en AWS SAM: Cognito, API, Lambda, DynamoDB, S3, logs y presupuesto |
+| `ARQUITECTURA_Y_EVALUACION.md` / `.pdf` | Arquitectura, interacción entre servicios AWS y sustento para la rúbrica de evaluación |
 | `deploy.sh` / `usuario.sh` | Despliegue en cualquiera de las dos cuentas y alta de usuarios |
 | `tests/test_local.py` | 40+ verificaciones sin AWS (moto + Bedrock simulado) |
 
@@ -32,7 +33,7 @@ Navegador ──HTTPS──► API Gateway (HTTP API) ──► Lambda (Python 3
    # ./deploy.sh dev tu-correo@equipo.com      # en la cuenta B
    ```
 
-   Opcional: `COMPANY_RUC=20XXXXXXXXX ./deploy.sh demo correo` para exigir que las facturas estén a nombre de la empresa.
+   Opcional: `COMPANY_RUC=20XXXXXXXXX ./deploy.sh demo correo` para exigir que las facturas estén a nombre de la empresa. Debe ser el RUC válido de tu empresa; no se configura como RUC del emisor del comprobante.
    No hace falta `sam build`: no hay dependencias externas.
 4. Crea usuarios (no hay registro abierto):
 

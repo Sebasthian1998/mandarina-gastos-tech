@@ -12,7 +12,7 @@ ENV_NAME="${1:-demo}"
 ALERT_EMAIL="${2:-}"
 REGION="${REGION:-us-east-2}"
 STACK="gastostech-${ENV_NAME}"
-COMPANY_RUC="20600600152"
+COMPANY_RUC="${COMPANY_RUC:-}"
 PROFILE_ARGS=()
 [ -n "${PROFILE:-}" ] && PROFILE_ARGS=(--profile "$PROFILE")
 
