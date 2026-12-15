@@ -357,12 +357,14 @@ def handle_dashboard(user: dict, event):
         items = table().query(IndexName="por-owner", KeyConditionExpression=Key("owner").eq(user["sub"]),
                               ScanIndexForward=False, Limit=200).get("Items", [])
     por_categoria, por_proveedor, por_mes, por_estado = {}, {}, {}, {}
+    estados_n = {}
     total = aprobado = pendiente = igv = 0.0
     n_rend = 0
     tc = 3.75
     for it in items:
         n_rend += 1
         estado = it.get("estado", "borrador")
+        estados_n[estado] = estados_n.get(estado, 0) + 1
         res = json.loads(it.get("resumen") or "{}")
         cab = json.loads(it.get("cab") or "{}")
         tc = cab.get("tipo_cambio") or tc
@@ -385,9 +387,15 @@ def handle_dashboard(user: dict, event):
                 mes = item["fecha"][:7]
                 por_mes[mes] = round(por_mes.get(mes, 0) + pen, 2)
     top_prov = sorted(por_proveedor.items(), key=lambda kv: -kv[1])[:8]
+    # % de cumplimiento de aprobación: de las rendiciones que fueron enviadas a revisión,
+    # qué proporción quedó aprobada (enviada/observada siguen pendientes de cerrar).
+    n_sometidas = estados_n.get("enviada", 0) + estados_n.get("aprobada", 0) + estados_n.get("observada", 0)
+    n_aprobadas = estados_n.get("aprobada", 0)
+    cumplimiento = round(n_aprobadas / n_sometidas * 100, 1) if n_sometidas else 0.0
     return resp(200, {
         "total": round(total, 2), "aprobado": round(aprobado, 2), "pendiente": round(pendiente, 2),
         "igv_credito": round(igv, 2), "rendiciones": n_rend,
+        "cumplimiento_aprobacion": cumplimiento, "n_aprobadas": n_aprobadas, "n_sometidas": n_sometidas,
         "por_categoria": por_categoria, "por_estado": por_estado,
         "por_proveedor": [{"proveedor": p, "monto": m} for p, m in top_prov],
         "por_mes": [{"mes": k, "monto": v} for k, v in sorted(por_mes.items())],

@@ -220,6 +220,7 @@ def run_all():
     s, dash, _ = call("GET", "/api/dashboard", user=ANA)
     assert s == 200 and dash["rendiciones"] >= 1, dash
     assert dash["total"] > 0 and "por_categoria" in dash
+    assert "cumplimiento_aprobacion" in dash and 0 <= dash["cumplimiento_aprobacion"] <= 100
     assert any(p["proveedor"] == "La Mar Cebichería SAC" for p in dash["por_proveedor"])
     # ámbito equipo solo para aprobador
     s, de, _ = call("GET", "/api/dashboard", user=LUIS, query={"ambito": "equipo"})

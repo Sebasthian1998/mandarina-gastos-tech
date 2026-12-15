@@ -103,7 +103,7 @@
 
   <!-- LISTA -->
   <section class="hidden" id="listView">
-    <div class="card" id="dashCard">
+    <div class="card" id="dashCard" hidden>
       <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:10px">
         <h2>Tablero de gastos de tech</h2>
         <div class="row" id="dashScope"></div>
@@ -312,7 +312,9 @@ async function loadDashboard() {
     $("dashKpis").replaceChildren(
       kpi(d.total, "Gasto total"), kpi(d.aprobado, "Aprobado"), kpi(d.pendiente, "Pendiente"),
       kpi(d.igv_credito, "IGV con crédito"),
-      el("div", { class: "total" }, el("b", {}, String(d.rendiciones)), el("span", {}, "Rendiciones")));
+      el("div", { class: "total" }, el("b", {}, String(d.rendiciones)), el("span", {}, "Rendiciones")),
+      el("div", { class: "total" }, el("b", {}, (d.cumplimiento_aprobacion ?? 0) + "%"),
+        el("span", {}, "Aprobación" + (d.n_sometidas ? ` (${d.n_aprobadas}/${d.n_sometidas})` : ""))));
     bars("dashCat", Object.entries(d.por_categoria).map(([k, v]) => ({ k, v })).sort((a, b) => b.v - a.v),
       (r) => CATS[r.k] || r.k, (r) => r.v);
     bars("dashProv", d.por_proveedor, (r) => r.proveedor, (r) => r.monto);
@@ -504,12 +506,12 @@ $("submit").onclick = async () => {
   if (!state.cab.motivo) { toast("Escribe el motivo de la rendición."); $("c_motivo").focus(); return; }
   if (!confirm("¿Enviar la rendición a aprobación? Ya no podrás editarla salvo que te la observen.")) return;
   $("submit").disabled = true;
-  try { await save("enviar"); toast("Rendición enviada a aprobación."); } catch {} finally { $("submit").disabled = false; }
+  try { await save("enviar"); toast("Rendición enviada a aprobación."); loadDashboard(); } catch {} finally { $("submit").disabled = false; }
 };
 async function decide(decision) {
   const comentario = $("decComment").value.trim();
   if (decision === "observada" && !comentario) { toast("Escribe qué debe corregir."); $("decComment").focus(); return; }
-  try { const r = await api(`/api/reports/${state.report_id}/decision`, { method: "POST", body: { decision, comentario } }); state = r; renderReport(); toast(decision === "aprobada" ? "Rendición aprobada." : "Rendición devuelta con observaciones."); }
+  try { const r = await api(`/api/reports/${state.report_id}/decision`, { method: "POST", body: { decision, comentario } }); state = r; renderReport(); toast(decision === "aprobada" ? "Rendición aprobada." : "Rendición devuelta con observaciones."); loadDashboard(); }
   catch (e) { toast(e.message, 6000); }
 }
 $("approve").onclick = () => decide("aprobada");
